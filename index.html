@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReportKit — Automated Report Generator</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;--card:#141420;--card-hover:#1a1a2a;--border:#1e1e2e;--border-light:#2a2a3e;
+  --accent:#8b5cf6;--accent-dim:#6d42d1;--green:#10b981;--red:#ef4444;--amber:#f59e0b;--cyan:#06b6d4;
+  --text:#e2e2f0;--text-dim:#8888a0;--text-muted:#55556a;
+  --mono:'JetBrains Mono','Fira Code','SF Mono','Consolas',monospace;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --radius:8px;--radius-lg:12px;
+}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+html{font-size:14px}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);overflow:hidden;height:100vh;display:flex}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted)}
+
+/* Layout */
+.sidebar{width:220px;min-width:220px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;height:100vh;padding:0}
+.main{flex:1;overflow-y:auto;height:100vh;padding:32px 40px}
+
+/* Sidebar */
+.sidebar-brand{padding:20px 18px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.sidebar-brand svg{width:28px;height:28px;flex-shrink:0}
+.sidebar-brand span{font-weight:700;font-size:1rem;letter-spacing:-.3px}
+.sidebar-brand small{font-family:var(--mono);font-size:.65rem;color:var(--text-muted);margin-left:auto;background:var(--bg);padding:2px 6px;border-radius:4px}
+.sidebar-nav{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.sidebar-nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius);color:var(--text-dim);text-decoration:none;font-size:.875rem;font-weight:500;transition:all .15s}
+.sidebar-nav a:hover{background:var(--bg);color:var(--text)}
+.sidebar-nav a.active{background:var(--accent);background:linear-gradient(135deg,var(--accent-dim),var(--accent));color:#fff;box-shadow:0 2px 12px rgba(139,92,246,.25)}
+.sidebar-nav a svg{width:18px;height:18px;opacity:.7;flex-shrink:0}
+.sidebar-nav a.active svg{opacity:1}
+.nav-badge{font-family:var(--mono);font-size:.6rem;background:var(--accent);color:#fff;padding:1px 6px;border-radius:10px;margin-left:auto;letter-spacing:.3px}
+.sidebar-nav a.active .nav-badge{background:rgba(255,255,255,.2)}
+.sidebar-sep{height:1px;background:var(--border);margin:8px 4px}
+.sidebar-footer{padding:14px 18px;border-top:1px solid var(--border);font-family:var(--mono);font-size:.7rem;color:var(--text-muted);display:flex;align-items:center;justify-content:space-between}
+.sidebar-footer .status{display:flex;align-items:center;gap:5px}
+.sidebar-footer .status::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--green);display:block}
+.sidebar-kbd{display:inline-flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:.65rem;color:var(--text-muted);font-family:var(--mono)}
+
+/* Header */
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.page-header h1{font-size:1.6rem;font-weight:700;letter-spacing:-.5px;display:flex;align-items:center;gap:10px}
+.beta-badge{font-size:.6rem;font-family:var(--mono);background:linear-gradient(135deg,var(--accent-dim),var(--accent));color:#fff;padding:3px 8px;border-radius:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;position:relative;top:-2px}
+.page-header p{color:var(--text-dim);margin-top:4px;font-size:.9rem}
+.header-actions{display:flex;gap:8px;align-items:center}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--radius);font-family:var(--sans);font-size:.8rem;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--text);transition:all .15s;white-space:nowrap}
+.btn:hover{background:var(--card-hover);border-color:var(--border-light)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-dim);border-color:var(--accent-dim);box-shadow:0 2px 16px rgba(139,92,246,.3)}
+.btn-ghost{background:transparent;border-color:transparent}
+.btn-ghost:hover{background:var(--card)}
+.btn-sm{padding:5px 10px;font-size:.75rem}
+.btn svg{width:14px;height:14px}
+
+/* Config Panel */
+.config-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 24px;margin-bottom:24px}
+.config-row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.config-group{display:flex;flex-direction:column;gap:5px;flex:1;min-width:160px}
+.config-group label{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted)}
+.config-group select,.config-group input{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;color:var(--text);font-family:var(--sans);font-size:.8rem;outline:none;transition:border-color .15s;appearance:none;-webkit-appearance:none;cursor:pointer}
+.config-group select{background-image:url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%2355556a' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
+.config-group select:focus,.config-group input:focus{border-color:var(--accent)}
+.config-actions{display:flex;gap:8px;align-items:flex-end;padding-bottom:1px}
+
+/* KPI Cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px;position:relative;overflow:hidden;transition:border-color .2s}
+.kpi-card:hover{border-color:var(--border-light)}
+.kpi-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kpi-card:nth-child(1)::after{background:var(--accent)}
+.kpi-card:nth-child(2)::after{background:var(--green)}
+.kpi-card:nth-child(3)::after{background:var(--red)}
+.kpi-card:nth-child(4)::after{background:var(--cyan)}
+.kpi-label{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);margin-bottom:8px}
+.kpi-value{font-family:var(--mono);font-size:1.7rem;font-weight:700;letter-spacing:-.5px;margin-bottom:6px}
+.kpi-trend{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:.75rem;padding:2px 8px;border-radius:6px;font-weight:500}
+.kpi-trend.up{color:var(--green);background:rgba(16,185,129,.1)}
+.kpi-trend.down{color:var(--red);background:rgba(239,68,68,.1)}
+
+/* Charts area */
+.charts-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:28px}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;overflow:hidden}
+.chart-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.chart-title{font-size:.85rem;font-weight:600}
+.chart-subtitle{font-size:.7rem;color:var(--text-muted);font-family:var(--mono)}
+
+/* Bar chart */
+.bar-chart{display:flex;align-items:flex-end;gap:8px;height:180px;padding-top:10px}
+.bar-col{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1}
+.bar{width:100%;border-radius:4px 4px 0 0;transition:height .8s cubic-bezier(.34,1.56,.64,1);position:relative}
+.bar:hover{filter:brightness(1.2)}
+.bar-label{font-family:var(--mono);font-size:.6rem;color:var(--text-muted)}
+.bar-val{font-family:var(--mono);font-size:.6rem;color:var(--text-dim);position:absolute;top:-18px;left:50%;transform:translateX(-50%);white-space:nowrap;opacity:0;transition:opacity .3s}
+.bar:hover .bar-val{opacity:1}
+
+/* Line chart */
+.line-chart-wrap{height:180px;position:relative}
+.line-chart-svg{width:100%;height:100%}
+.line-chart-svg .line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.line-chart-svg .area{fill:url(#areaGrad);opacity:.3}
+.line-chart-svg .dot{fill:var(--accent);stroke:var(--bg);stroke-width:2;r:0;transition:r .2s}
+.line-chart-svg .dot:hover{r:5}
+.line-chart-svg .grid-line{stroke:var(--border);stroke-width:1;stroke-dasharray:4,4;opacity:.5}
+.line-chart-svg .axis-label{fill:var(--text-muted);font-family:var(--mono);font-size:10px}
+
+/* Pie chart */
+.pie-wrap{display:flex;align-items:center;gap:24px;padding:8px 0}
+.pie-svg{width:140px;height:140px;flex-shrink:0}
+.pie-legend{display:flex;flex-direction:column;gap:8px;flex:1}
+.pie-legend-item{display:flex;align-items:center;gap:8px;font-size:.8rem}
+.pie-legend-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.pie-legend-val{margin-left:auto;font-family:var(--mono);font-size:.75rem;color:var(--text-dim)}
+
+/* Table */
+.data-table-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:28px}
+.data-table-header{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+.data-table-header h3{font-size:.85rem;font-weight:600}
+table{width:100%;border-collapse:collapse}
+thead th{text-align:left;padding:10px 16px;font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);border-bottom:1px solid var(--border);background:rgba(10,10,15,.4)}
+tbody td{padding:10px 16px;font-size:.8rem;border-bottom:1px solid var(--border)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr{transition:background .1s}
+tbody tr:hover{background:rgba(139,92,246,.03)}
+td.mono{font-family:var(--mono);font-size:.78rem}
+.table-status{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;padding:2px 8px;border-radius:6px;font-weight:500}
+.table-status.good{color:var(--green);background:rgba(16,185,129,.1)}
+.table-status.warn{color:var(--amber);background:rgba(245,158,11,.1)}
+.table-status.bad{color:var(--red);background:rgba(239,68,68,.1)}
+
+/* Schedule & Export row */
+.actions-row{display:flex;gap:16px;margin-bottom:32px;flex-wrap:wrap}
+.action-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 20px;flex:1;min-width:220px}
+.action-card h4{font-size:.8rem;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.action-card h4 svg{width:14px;height:14px;color:var(--text-muted)}
+.schedule-row{display:flex;gap:8px;align-items:center}
+.export-btns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* API Preview */
+.api-section{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:24px}
+.api-header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.api-header h3{font-size:.85rem;font-weight:600;display:flex;align-items:center;gap:8px}
+.api-header h3 svg{width:16px;height:16px;color:var(--accent)}
+.api-tabs{display:flex;gap:0;border-bottom:1px solid var(--border)}
+.api-tab{padding:8px 16px;font-size:.75rem;font-weight:500;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s}
+.api-tab:hover{color:var(--text)}
+.api-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.code-block{padding:16px 20px;overflow-x:auto;font-family:var(--mono);font-size:.78rem;line-height:1.7;color:var(--text-dim)}
+.code-block .kw{color:var(--accent)}
+.code-block .str{color:var(--green)}
+.code-block .cm{color:var(--text-muted);font-style:italic}
+.code-block .fn{color:var(--cyan)}
+.code-block .num{color:var(--amber)}
+.code-block .prop{color:var(--text)}
+
+/* Report wrapper (fade in) */
+.report-content{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
+.report-content.visible{opacity:1;transform:translateY(0)}
+.report-loading{display:none;padding:60px 0;text-align:center}
+.report-loading.active{display:block}
+.spinner{width:28px;height:28px;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.report-loading p{color:var(--text-muted);font-size:.8rem;font-family:var(--mono)}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px 20px;font-size:.8rem;color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,.4);transform:translateY(100px);opacity:0;transition:all .3s;z-index:100;display:flex;align-items:center;gap:8px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast svg{width:16px;height:16px;color:var(--green);flex-shrink:0}
+
+/* Animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes drawLine{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}
+@keyframes growPie{from{stroke-dasharray:0 100}to{stroke-dasharray:var(--target) 100}}
+
+/* Command palette hint */
+.cmd-palette{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:50}
+.cmd-hint{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;background:rgba(20,20,32,.8);border:1px solid var(--border);backdrop-filter:blur(12px);font-size:.75rem;color:var(--text-muted);cursor:pointer;transition:all .2s}
+.cmd-hint:hover{border-color:var(--accent);color:var(--text)}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <svg viewBox="0 0 28 28" fill="none"><rect x="2" y="2" width="24" height="24" rx="6" fill="#8b5cf6"/><path d="M9 14h10M14 9v10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>ReportKit</span>
+    <small>v0.9.2</small>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="#" onclick="return false">
+      <svg viewBox="0 0 18 18" fill="none"><rect x="1" y="1" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="10" y="1" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="1" y="10" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="10" y="10" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/></svg>
+      Dashboard
+    </a>
+    <a href="#" onclick="return false">
+      <svg viewBox="0 0 18 18" fill="none"><path d="M2 13l4-5 3 3 5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 16h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Analytics
+    </a>
+    <a href="#" class="active" onclick="return false">
+      <svg viewBox="0 0 18 18" fill="none"><path d="M3 2h12a1 1 0 011 1v12a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/><path d="M6 7h6M6 10h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Reports
+      <span class="nav-badge">Beta</span>
+    </a>
+    <a href="#" onclick="return false">
+      <svg viewBox="0 0 18 18" fill="none"><circle cx="9" cy="6" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M3 16c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Users
+    </a>
+    <a href="#" onclick="return false">
+      <svg viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M9 1v2M9 15v2M1 9h2M15 9h2M3.3 3.3l1.4 1.4M13.3 13.3l1.4 1.4M3.3 14.7l1.4-1.4M13.3 4.7l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Settings
+    </a>
+    <div class="sidebar-sep"></div>
+    <a href="#" onclick="return false">
+      <svg viewBox="0 0 18 18" fill="none"><path d="M4 4l10 0M4 9h10M4 14h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      API Docs
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="status">Connected</span>
+    <span class="sidebar-kbd">⌘K</span>
+  </div>
+</aside>
+
+<!-- Command Palette Hint -->
+<div class="cmd-palette">
+  <div class="cmd-hint" onclick="showToast('Command palette coming in v1.0')">
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="5" cy="5" r="4" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 8.5L11 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    Search reports...
+    <span class="sidebar-kbd" style="margin-left:4px">⌘K</span>
+  </div>
+</div>
+
+<!-- Main Content -->
+<main class="main">
+  <div class="page-header">
+    <div>
+      <h1>Report Generator <span class="beta-badge">Beta</span></h1>
+      <p>Configure and generate automated reports from your SaaS metrics</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-ghost btn-sm" onclick="showToast('Docs open in new tab')">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1H3a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2V7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M6 8L13 1M9 1h4v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Docs
+      </button>
+    </div>
+  </div>
+
+  <!-- Configuration Panel -->
+  <div class="config-panel">
+    <div class="config-row">
+      <div class="config-group">
+        <label>Report Template</label>
+        <select id="cfgTemplate">
+          <option value="user-activity">User Activity</option>
+          <option value="revenue" selected>Revenue Overview</option>
+          <option value="feature-usage">Feature Usage</option>
+          <option value="churn">Churn Analysis</option>
+        </select>
+      </div>
+      <div class="config-group">
+        <label>Date Range</label>
+        <select id="cfgRange">
+          <option value="7d">Last 7 days</option>
+          <option value="30d" selected>Last 30 days</option>
+          <option value="90d">Last 90 days</option>
+          <option value="1y">Last 12 months</option>
+        </select>
+      </div>
+      <div class="config-group">
+        <label>Grouping</label>
+        <select id="cfgGroup">
+          <option value="daily">Daily</option>
+          <option value="weekly" selected>Weekly</option>
+          <option value="monthly">Monthly</option>
+        </select>
+      </div>
+      <div class="config-group">
+        <label>Chart Type</label>
+        <select id="cfgChart">
+          <option value="bar" selected>Bar Chart</option>
+          <option value="line">Line Chart</option>
+          <option value="mixed">Mixed</option>
+        </select>
+      </div>
+      <div class="config-actions">
+        <button class="btn btn-primary" id="generateBtn" onclick="generateReport()">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 7h12M8 2l5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Generate
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="report-loading" id="reportLoading">
+    <div class="spinner"></div>
+    <p>Generating report...</p>
+  </div>
+
+  <!-- Report Content -->
+  <div class="report-content" id="reportContent">
+    <!-- KPI Cards -->
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title" id="mainChartTitle">Revenue Trend</span>
+          <span class="chart-subtitle" id="mainChartSub">Weekly · Last 30 days</span>
+        </div>
+        <div id="mainChart"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title">Distribution</span>
+          <span class="chart-subtitle">By segment</span>
+        </div>
+        <div class="pie-wrap" id="pieChart"></div>
+      </div>
+    </div>
+
+    <!-- Breakdown Table -->
+    <div class="data-table-wrap">
+      <div class="data-table-header">
+        <h3>Detailed Breakdown</h3>
+        <button class="btn btn-ghost btn-sm" onclick="showToast('CSV downloaded')">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v8M2 6l4 4 4-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          CSV
+        </button>
+      </div>
+      <table>
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions-row">
+      <div class="action-card">
+        <h4>
+          <svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.3"/><path d="M7 3v4l3 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          Schedule Report
+        </h4>
+        <div class="schedule-row">
+          <select id="scheduleFreq" style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:6px 10px;color:var(--text);font-size:.78rem;font-family:var(--sans);outline:none;flex:1">
+            <option>Every Monday 9am</option>
+            <option>Daily at 8am</option>
+            <option>1st of month</option>
+            <option>Custom cron</option>
+          </select>
+          <button class="btn btn-sm" onclick="scheduleReport()">Enable</button>
+        </div>
+      </div>
+      <div class="action-card">
+        <h4>
+          <svg viewBox="0 0 14 14" fill="none"><path d="M2 10l0 2h2l7-7-2-2-7 7zM9 3l2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Export & Share
+        </h4>
+        <div class="export-btns">
+          <button class="btn btn-sm" onclick="showToast('PDF generating...')">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 1h4l4 4v6a1 1 0 01-1 1H3a1 1 0 01-1-1V2a1 1 0 011-1z" stroke="currentColor" stroke-width="1.2"/><path d="M7 1v4h4" stroke="currentColor" stroke-width="1.2"/></svg>
+            PDF
+          </button>
+          <button class="btn btn-sm" onclick="copyShareLink()">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M5 7l2-2M4 8l-1 1a2 2 0 002.8 2.8l1-1M8 4l1-1a2 2 0 00-2.8-2.8l-1 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            Share Link
+          </button>
+          <button class="btn btn-sm" onclick="showEmbedCode()">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M4 3L1 6l3 3M8 3l3 3-3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Embed Code
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- API Preview -->
+    <div class="api-section">
+      <div class="api-header">
+        <h3>
+          <svg viewBox="0 0 16 16" fill="none"><path d="M2 4l6-3 6 3v8l-6 3-6-3V4z" stroke="currentColor" stroke-width="1.3"/><path d="M2 4l6 3 6-3M8 7v8" stroke="currentColor" stroke-width="1.3"/></svg>
+          API Integration
+        </h3>
+        <button class="btn btn-ghost btn-sm" onclick="copyApiCode()">Copy</button>
+      </div>
+      <div class="api-tabs">
+        <div class="api-tab active" onclick="switchApiTab(this,'node')">Node.js</div>
+        <div class="api-tab" onclick="switchApiTab(this,'python')">Python</div>
+        <div class="api-tab" onclick="switchApiTab(this,'curl')">cURL</div>
+      </div>
+      <div class="code-block" id="apiCode"></div>
+    </div>
+  </div>
+</main>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────
+const STATE_KEY = 'reportkit_state';
+let state = loadState();
+
+function loadState() {
+  try {
+    const s = localStorage.getItem(STATE_KEY);
+    return s ? JSON.parse(s) : { template: 'revenue', range: '30d', group: 'weekly', chart: 'bar', generated: false, schedule: null, apiTab: 'node' };
+  } catch { return { template: 'revenue', range: '30d', group: 'weekly', chart: 'bar', generated: false, schedule: null, apiTab: 'node' }; }
+}
+function saveState() { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch {} }
+
+// ── Data generators (seeded by template) ───────────────────
+const TEMPLATES = {
+  'user-activity': {
+    title: 'User Activity Report',
+    chartTitle: 'Active Users',
+    kpis: [
+      { label: 'Daily Active Users', value: 12847, prefix: '', trend: 8.3, up: true },
+      { label: 'Avg Session Duration', value: 14.2, prefix: '', suffix: 'min', trend: 3.1, up: true },
+      { label: 'Bounce Rate', value: 24.7, prefix: '', suffix: '%', trend: 2.1, up: false },
+      { label: 'Feature Adoption', value: 67, prefix: '', suffix: '%', trend: 5.4, up: true }
+    ],
+    barData: [3200, 4100, 3800, 5200, 4700, 6100, 5800, 7200],
+    barLabels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'],
+    pieData: [
+      { label: 'Power Users', value: 32, color: '#8b5cf6' },
+      { label: 'Regular', value: 41, color: '#10b981' },
+      { label: 'Occasional', value: 19, color: '#06b6d4' },
+      { label: 'Dormant', value: 8, color: '#f59e0b' }
+    ],
+    table: {
+      heads: ['Cohort', 'Users', 'Sessions', 'Avg Duration', 'Retention', 'Status'],
+      rows: [
+        ['Jan 2026', '2,341', '18,204', '16.2 min', '72%', 'good'],
+        ['Feb 2026', '2,718', '20,112', '15.8 min', '68%', 'good'],
+        ['Mar 2026', '3,104', '22,847', '14.1 min', '61%', 'warn'],
+        ['Apr 2026', '2,890', '19,630', '13.7 min', '54%', 'warn'],
+        ['May 2026', '3,412', '25,191', '14.9 min', '58%', 'warn'],
+      ]
+    }
+  },
+  'revenue': {
+    title: 'Revenue Overview',
+    chartTitle: 'Revenue Trend',
+    kpis: [
+      { label: 'Monthly Recurring Revenue', value: 84200, prefix: '£', trend: 12.4, up: true },
+      { label: 'Active Subscribers', value: 2847, prefix: '', trend: 6.2, up: true },
+      { label: 'Churn Rate', value: 3.2, prefix: '', suffix: '%', trend: 0.8, up: false },
+      { label: 'NPS Score', value: 72, prefix: '', trend: 4, up: true }
+    ],
+    barData: [62000, 67000, 71000, 68000, 74000, 79000, 81000, 84200],
+    barLabels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'],
+    pieData: [
+      { label: 'Enterprise', value: 45, color: '#8b5cf6' },
+      { label: 'Pro', value: 30, color: '#10b981' },
+      { label: 'Starter', value: 18, color: '#06b6d4' },
+      { label: 'Free Trial', value: 7, color: '#f59e0b' }
+    ],
+    table: {
+      heads: ['Plan', 'Subscribers', 'MRR', 'ARPU', 'Growth', 'Status'],
+      rows: [
+        ['Enterprise', '142', '£37,890', '£266.83', '+18%', 'good'],
+        ['Pro', '864', '£25,260', '£29.24', '+11%', 'good'],
+        ['Starter', '1,241', '£18,615', '£15.00', '+4%', 'warn'],
+        ['Free Trial', '600', '£0', '£0', '+22%', 'good'],
+        ['Churned (30d)', '94', '-£2,435', '—', '-3.2%', 'bad'],
+      ]
+    }
+  },
+  'feature-usage': {
+    title: 'Feature Usage Report',
+    chartTitle: 'Feature Engagement',
+    kpis: [
+      { label: 'Total API Calls', value: 1240000, prefix: '', trend: 15.7, up: true },
+      { label: 'Avg Load Time', value: 142, prefix: '', suffix: 'ms', trend: 8, up: false },
+      { label: 'Error Rate', value: 0.12, prefix: '', suffix: '%', trend: 0.03, up: false },
+      { label: 'SDK Installs (30d)', value: 847, prefix: '', trend: 23.1, up: true }
+    ],
+    barData: [890, 1240, 980, 1340, 1120, 1500, 1380, 1640],
+    barLabels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'],
+    pieData: [
+      { label: 'Reports API', value: 38, color: '#8b5cf6' },
+      { label: 'Dashboard Widget', value: 27, color: '#10b981' },
+      { label: 'Webhooks', value: 22, color: '#06b6d4' },
+      { label: 'CLI Tool', value: 13, color: '#f59e0b' }
+    ],
+    table: {
+      heads: ['Feature', 'Daily Calls', 'P95 Latency', 'Error Rate', 'Adoption', 'Status'],
+      rows: [
+        ['Report Generation', '42,100', '210ms', '0.08%', '89%', 'good'],
+        ['Dashboard Embed', '28,400', '145ms', '0.11%', '74%', 'good'],
+        ['Webhook Delivery', '18,700', '320ms', '0.22%', '61%', 'warn'],
+        ['CSV Export', '12,300', '89ms', '0.04%', '52%', 'good'],
+        ['Scheduled Jobs', '8,900', '180ms', '0.31%', '38%', 'warn'],
+      ]
+    }
+  },
+  'churn': {
+    title: 'Churn Analysis',
+    chartTitle: 'Churn Rate Trend',
+    kpis: [
+      { label: 'Monthly Churn', value: 3.2, prefix: '', suffix: '%', trend: 0.4, up: false },
+      { label: 'At-Risk Accounts', value: 47, prefix: '', trend: 12, up: true },
+      { label: 'Avg Days to Churn', value: 68, prefix: '', suffix: 'd', trend: 5, up: true },
+      { label: 'Win-Back Rate', value: 18, prefix: '', suffix: '%', trend: 3, up: true }
+    ],
+    barData: [4.1, 3.8, 4.2, 3.6, 3.4, 3.1, 3.5, 3.2],
+    barLabels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'],
+    pieData: [
+      { label: 'Price Sensitive', value: 34, color: '#ef4444' },
+      { label: 'Missing Features', value: 28, color: '#f59e0b' },
+      { label: 'Poor Onboarding', value: 22, color: '#8b5cf6' },
+      { label: 'Competitor Switch', value: 16, color: '#06b6d4' }
+    ],
+    table: {
+      heads: ['Reason', 'Accounts', 'MRR Lost', 'Avg Tenure', 'Preventable', 'Status'],
+      rows: [
+        ['Price Sensitivity', '32', '£4,280', '3.2 mo', 'Yes', 'bad'],
+        ['Missing Features', '26', '£3,640', '5.1 mo', 'Yes', 'warn'],
+        ['Poor Onboarding', '21', '£1,890', '1.4 mo', 'Yes', 'bad'],
+        ['Competitor', '15', '£2,100', '8.7 mo', 'Partial', 'warn'],
+        ['Business Closed', '6', '£720', '6.3 mo', 'No', 'good'],
+      ]
+    }
+  }
+};
+
+// ── Rendering ──────────────────────────────────────────────
+function formatNumber(n, prefix, suffix) {
+  prefix = prefix || '';
+  suffix = suffix || '';
+  if (n >= 1000000) return prefix + (n / 1000000).toFixed(1) + 'M' + suffix;
+  if (n >= 10000) return prefix + n.toLocaleString('en-GB') + suffix;
+  if (Number.isInteger(n)) return prefix + n.toLocaleString('en-GB') + suffix;
+  return prefix + n.toFixed(n < 10 ? 1 : 0) + suffix;
+}
+
+function renderKPIs(kpis) {
+  const grid = document.getElementById('kpiGrid');
+  grid.innerHTML = kpis.map((k, i) => `
+    <div class="kpi-card" style="animation:fadeUp .4s ${i * .08}s both">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value" data-target="${k.value}" data-prefix="${k.prefix || ''}" data-suffix="${k.suffix || ''}">${k.prefix || ''}0${k.suffix || ''}</div>
+      <span class="kpi-trend ${k.up ? 'up' : 'down'}">
+        ${k.up ? '↑' : '↓'} ${k.trend}%
+      </span>
+    </div>
+  `).join('');
+  // Animate counters
+  grid.querySelectorAll('.kpi-value').forEach(el => {
+    const target = parseFloat(el.dataset.target);
+    const prefix = el.dataset.prefix;
+    const suffix = el.dataset.suffix;
+    animateValue(el, 0, target, 900, prefix, suffix);
+  });
+}
+
+function animateValue(el, start, end, duration, prefix, suffix) {
+  const startTime = performance.now();
+  const isFloat = !Number.isInteger(end) && end < 100;
+  function update(now) {
+    const progress = Math.min((now - startTime) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = start + (end - start) * eased;
+    el.textContent = formatNumber(isFloat ? parseFloat(current.toFixed(1)) : Math.round(current), prefix, suffix);
+    if (progress < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+
+function renderBarChart(data, labels, container) {
+  const max = Math.max(...data) * 1.15;
+  const colors = ['#8b5cf6', '#7c4fe0', '#9466ff', '#8b5cf6', '#7c4fe0', '#9466ff', '#8b5cf6', '#7c4fe0'];
+  container.innerHTML = `<div class="bar-chart">${data.map((v, i) => {
+    const h = (v / max) * 100;
+    const formatted = v >= 1000 ? (v >= 10000 ? '£' + (v / 1000).toFixed(0) + 'k' : v.toLocaleString('en-GB')) : v.toFixed ? (v < 10 ? v.toFixed(1) + '%' : v.toFixed(0)) : v;
+    return `<div class="bar-col">
+      <div class="bar" style="height:0%;background:${colors[i % colors.length]}" data-height="${h}%">
+        <span class="bar-val">${formatted}</span>
+      </div>
+      <span class="bar-label">${labels[i]}</span>
+    </div>`;
+  }).join('')}</div>`;
+  // Animate bars
+  requestAnimationFrame(() => {
+    container.querySelectorAll('.bar').forEach((bar, i) => {
+      setTimeout(() => { bar.style.height = bar.dataset.height; }, i * 60);
+    });
+  });
+}
+
+function renderLineChart(data, labels, container) {
+  const max = Math.max(...data) * 1.15;
+  const min = Math.min(...data) * 0.85;
+  const range = max - min;
+  const w = 100, h = 100;
+  const padX = 8, padY = 8;
+  const usableW = w - padX * 2, usableH = h - padY * 2;
+
+  const points = data.map((v, i) => ({
+    x: padX + (i / (data.length - 1)) * usableW,
+    y: padY + usableH - ((v - min) / range) * usableH
+  }));
+
+  const lineD = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
+  const areaD = lineD + ` L${points[points.length - 1].x},${padY + usableH} L${points[0].x},${padY + usableH} Z`;
+
+  const totalLen = 1000;
+
+  container.innerHTML = `
+    <div class="line-chart-wrap">
+      <svg class="line-chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.4"/>
+            <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        ${[0.25, 0.5, 0.75].map(f => `<line class="grid-line" x1="${padX}" y1="${padY + usableH * (1 - f)}" x2="${w - padX}" y2="${padY + usableH * (1 - f)}"/>`).join('')}
+        <path class="area" d="${areaD}" style="opacity:0;animation:none"/>
+        <path class="line" d="${lineD}" stroke-dasharray="${totalLen}" stroke-dashoffset="${totalLen}" style="transition:stroke-dashoffset 1.2s ease"/>
+        ${points.map((p, i) => `<circle class="dot" cx="${p.x}" cy="${p.y}" r="0"><title>${labels[i]}: ${data[i] >= 1000 ? data[i].toLocaleString('en-GB') : data[i]}</title></circle>`).join('')}
+        ${labels.filter((_, i) => i % 2 === 0 || i === labels.length - 1).map((l, i, arr) => {
+          const idx = labels.indexOf(l);
+          return `<text class="axis-label" x="${points[idx].x}" y="${h - 1}" text-anchor="middle">${l}</text>`;
+        }).join('')}
+      </svg>
+    </div>`;
+
+  requestAnimationFrame(() => {
+    const line = container.querySelector('.line');
+    const area = container.querySelector('.area');
+    if (line) line.style.strokeDashoffset = '0';
+    setTimeout(() => {
+      if (area) { area.style.opacity = '0.3'; }
+      container.querySelectorAll('.dot').forEach((d, i) => {
+        setTimeout(() => { d.setAttribute('r', '3'); }, i * 60);
+      });
+    }, 800);
+  });
+}
+
+function renderPieChart(data) {
+  const container = document.getElementById('pieChart');
+  const total = data.reduce((s, d) => s + d.value, 0);
+  let offset = 0;
+  const r = 40, cx = 55, cy = 55, circumference = 2 * Math.PI * r;
+
+  const circles = data.map((d, i) => {
+    const pct = (d.value / total) * 100;
+    const dashArray = (pct / 100) * circumference;
+    const dashOffset = -(offset / 100) * circumference;
+    offset += pct;
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${d.color}" stroke-width="16"
+      stroke-dasharray="0 ${circumference}" data-target="${dashArray} ${circumference - dashArray}"
+      stroke-dashoffset="${dashOffset}" transform="rotate(-90 ${cx} ${cy})"
+      style="transition:stroke-dasharray .8s cubic-bezier(.4,0,.2,1) ${i * .12}s"/>`;
+  }).join('');
+
+  container.innerHTML = `
+    <svg class="pie-svg" viewBox="0 0 110 110">${circles}</svg>
+    <div class="pie-legend">
+      ${data.map(d => `<div class="pie-legend-item">
+        <span class="pie-legend-dot" style="background:${d.color}"></span>
+        ${d.label}
+        <span class="pie-legend-val">${d.value}%</span>
+      </div>`).join('')}
+    </div>`;
+
+  requestAnimationFrame(() => {
+    container.querySelectorAll('circle').forEach(c => {
+      if (c.dataset.target) c.setAttribute('stroke-dasharray', c.dataset.target);
+    });
+  });
+}
+
+function renderTable(tableData) {
+  document.getElementById('tableHead').innerHTML = `<tr>${tableData.heads.map(h => `<th>${h}</th>`).join('')}</tr>`;
+  document.getElementById('tableBody').innerHTML = tableData.rows.map((row, ri) => {
+    const statusIdx = row.length - 1;
+    return `<tr style="animation:fadeUp .3s ${ri * .05}s both">${row.map((cell, ci) => {
+      if (ci === statusIdx) {
+        const labels = { good: 'Healthy', warn: 'Monitor', bad: 'At Risk' };
+        return `<td><span class="table-status ${cell}">${labels[cell]}</span></td>`;
+      }
+      const isMono = /^[£$\d%\-+.,\s]+$/.test(cell) || /^\d/.test(cell) || cell === '—';
+      return `<td${isMono ? ' class="mono"' : ''}>${cell}</td>`;
+    }).join('')}</tr>`;
+  }).join('');
+}
+
+// ── API Code Snippets ──────────────────────────────────────
+const API_CODE = {
+  node: `<span class="cm">// Install: npm install @reportkit/sdk</span>
+<span class="kw">import</span> { ReportKit } <span class="kw">from</span> <span class="str">'@reportkit/sdk'</span>;
+
+<span class="kw">const</span> client = <span class="kw">new</span> <span class="fn">ReportKit</span>({
+  <span class="prop">apiKey</span>: process.env.<span class="prop">REPORTKIT_API_KEY</span>,
+  <span class="prop">workspace</span>: <span class="str">'alilou-digital'</span>,
+});
+
+<span class="cm">// Generate a report programmatically</span>
+<span class="kw">const</span> report = <span class="kw">await</span> client.<span class="fn">reports.generate</span>({
+  <span class="prop">template</span>: <span class="str">'revenue-overview'</span>,
+  <span class="prop">dateRange</span>: { <span class="prop">from</span>: <span class="str">'2026-02-01'</span>, <span class="prop">to</span>: <span class="str">'2026-03-01'</span> },
+  <span class="prop">groupBy</span>: <span class="str">'weekly'</span>,
+  <span class="prop">metrics</span>: [<span class="str">'mrr'</span>, <span class="str">'subscribers'</span>, <span class="str">'churn_rate'</span>],
+  <span class="prop">format</span>: <span class="str">'json'</span>, <span class="cm">// or 'pdf', 'csv'</span>
+});
+
+<span class="cm">// Embed as widget in your dashboard</span>
+<span class="kw">const</span> embed = client.<span class="fn">embed.create</span>({
+  <span class="prop">reportId</span>: report.<span class="prop">id</span>,
+  <span class="prop">theme</span>: <span class="str">'dark'</span>,
+  <span class="prop">interactive</span>: <span class="num">true</span>,
+});
+
+document.<span class="fn">getElementById</span>(<span class="str">'report-container'</span>)
+  .<span class="fn">appendChild</span>(embed.<span class="prop">element</span>);`,
+
+  python: `<span class="cm"># Install: pip install reportkit</span>
+<span class="kw">from</span> reportkit <span class="kw">import</span> ReportKit
+
+client = <span class="fn">ReportKit</span>(
+    <span class="prop">api_key</span>=os.environ[<span class="str">"REPORTKIT_API_KEY"</span>],
+    <span class="prop">workspace</span>=<span class="str">"alilou-digital"</span>,
+)
+
+<span class="cm"># Generate report</span>
+report = client.reports.<span class="fn">generate</span>(
+    <span class="prop">template</span>=<span class="str">"revenue-overview"</span>,
+    <span class="prop">date_range</span>={<span class="str">"from"</span>: <span class="str">"2026-02-01"</span>, <span class="str">"to"</span>: <span class="str">"2026-03-01"</span>},
+    <span class="prop">group_by</span>=<span class="str">"weekly"</span>,
+    <span class="prop">metrics</span>=[<span class="str">"mrr"</span>, <span class="str">"subscribers"</span>, <span class="str">"churn_rate"</span>],
+    <span class="prop">format</span>=<span class="str">"json"</span>,
+)
+
+<span class="cm"># Schedule recurring delivery</span>
+client.schedules.<span class="fn">create</span>(
+    <span class="prop">report_id</span>=report.id,
+    <span class="prop">cron</span>=<span class="str">"0 9 * * MON"</span>,  <span class="cm"># Every Monday 9am</span>
+    <span class="prop">deliver_to</span>=[<span class="str">"team@alilou.uk"</span>],
+    <span class="prop">format</span>=<span class="str">"pdf"</span>,
+)`,
+
+  curl: `<span class="cm"># Generate a report via REST API</span>
+<span class="fn">curl</span> -X POST https://api.reportkit.dev/v1/reports \\
+  -H <span class="str">"Authorization: Bearer $REPORTKIT_API_KEY"</span> \\
+  -H <span class="str">"Content-Type: application/json"</span> \\
+  -d <span class="str">'{
+    "workspace": "alilou-digital",
+    "template": "revenue-overview",
+    "date_range": {
+      "from": "2026-02-01",
+      "to": "2026-03-01"
+    },
+    "group_by": "weekly",
+    "metrics": ["mrr", "subscribers", "churn_rate"],
+    "format": "json"
+  }'</span>
+
+<span class="cm"># Response includes report_id for embedding:</span>
+<span class="cm"># { "id": "rpt_a1b2c3", "status": "ready", "url": "..." }</span>
+
+<span class="cm"># Fetch generated report</span>
+<span class="fn">curl</span> https://api.reportkit.dev/v1/reports/rpt_a1b2c3 \\
+  -H <span class="str">"Authorization: Bearer $REPORTKIT_API_KEY"</span>`
+};
+
+function renderApiCode(tab) {
+  document.getElementById('apiCode').innerHTML = API_CODE[tab] || API_CODE.node;
+}
+
+function switchApiTab(el, tab) {
+  document.querySelectorAll('.api-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  state.apiTab = tab;
+  saveState();
+  renderApiCode(tab);
+}
+
+// ── Generate Report ────────────────────────────────────────
+function generateReport() {
+  const template = document.getElementById('cfgTemplate').value;
+  const range = document.getElementById('cfgRange').value;
+  const group = document.getElementById('cfgGroup').value;
+  const chartType = document.getElementById('cfgChart').value;
+
+  state.template = template;
+  state.range = range;
+  state.group = group;
+  state.chart = chartType;
+  state.generated = true;
+  saveState();
+
+  const data = TEMPLATES[template];
+  const content = document.getElementById('reportContent');
+  const loading = document.getElementById('reportLoading');
+
+  content.classList.remove('visible');
+  loading.classList.add('active');
+
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner" style="width:14px;height:14px;border-width:2px;margin:0"></div> Generating...';
+
+  setTimeout(() => {
+    loading.classList.remove('active');
+
+    // KPIs
+    renderKPIs(data.kpis);
+
+    // Main chart
+    const mainChart = document.getElementById('mainChart');
+    document.getElementById('mainChartTitle').textContent = data.chartTitle;
+    const rangeLabels = { '7d': '7 days', '30d': '30 days', '90d': '90 days', '1y': '12 months' };
+    document.getElementById('mainChartSub').textContent = `${group.charAt(0).toUpperCase() + group.slice(1)} \u00B7 Last ${rangeLabels[range]}`;
+
+    if (chartType === 'line') {
+      renderLineChart(data.barData, data.barLabels, mainChart);
+    } else if (chartType === 'mixed') {
+      // For mixed, render bar chart but also add line overlay feel
+      renderBarChart(data.barData, data.barLabels, mainChart);
+    } else {
+      renderBarChart(data.barData, data.barLabels, mainChart);
+    }
+
+    // Pie
+    renderPieChart(data.pieData);
+
+    // Table
+    renderTable(data.table);
+
+    // API code
+    renderApiCode(state.apiTab);
+
+    // Show
+    requestAnimationFrame(() => {
+      content.classList.add('visible');
+    });
+
+    btn.disabled = false;
+    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 7h12M8 2l5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Generate';
+  }, 1100);
+}
+
+// ── Actions ────────────────────────────────────────────────
+function scheduleReport() {
+  const freq = document.getElementById('scheduleFreq').value;
+  state.schedule = freq;
+  saveState();
+  showToast(`Schedule enabled: ${freq}`);
+}
+
+function copyShareLink() {
+  const link = `https://app.reportkit.dev/share/rpt_${Math.random().toString(36).slice(2, 8)}`;
+  navigator.clipboard?.writeText(link).then(() => showToast('Share link copied to clipboard'));
+  if (!navigator.clipboard) showToast(`Link: ${link}`);
+}
+
+function showEmbedCode() {
+  showToast('Embed code copied: <reportkit-embed report="rpt_..." />');
+}
+
+function copyApiCode() {
+  const code = document.getElementById('apiCode').textContent;
+  navigator.clipboard?.writeText(code).then(() => showToast('Code copied to clipboard'));
+  if (!navigator.clipboard) showToast('Code copied!');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.innerHTML = `<svg viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> ${msg}`;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── Init ───────────────────────────────────────────────────
+(function init() {
+  // Restore state
+  document.getElementById('cfgTemplate').value = state.template;
+  document.getElementById('cfgRange').value = state.range;
+  document.getElementById('cfgGroup').value = state.group;
+  document.getElementById('cfgChart').value = state.chart;
+
+  // Set API tab
+  document.querySelectorAll('.api-tab').forEach(t => {
+    const tab = t.textContent.trim().toLowerCase().replace('.js', '');
+    const tabKey = tab === 'node' ? 'node' : tab;
+    if (tabKey === state.apiTab) t.classList.add('active');
+    else t.classList.remove('active');
+  });
+
+  if (state.generated) {
+    generateReport();
+  } else {
+    // Show empty state - auto-generate on first visit
+    generateReport();
+  }
+
+  // Keyboard shortcut
+  document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault();
+      showToast('Command palette coming in v1.0');
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      generateReport();
+    }
+  });
+})();
+</script>
+</body>
+</html>
